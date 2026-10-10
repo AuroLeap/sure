@@ -880,7 +880,7 @@ RSpec.configure do |config|
           },
           Transaction: {
             type: :object,
-            required: %w[id date amount currency name classification account tags created_at updated_at],
+            required: %w[id date amount currency name classification account tags created_at updated_at excluded pending],
             properties: {
               id: { type: :string, format: :uuid },
               date: { type: :string, format: :date },
@@ -901,7 +901,9 @@ RSpec.configure do |config|
               },
               transfer: { '$ref' => '#/components/schemas/Transfer', nullable: true },
               created_at: { type: :string, format: :'date-time' },
-              updated_at: { type: :string, format: :'date-time' }
+              updated_at: { type: :string, format: :'date-time' },
+              excluded: { type: :boolean, description: "Excluded from Sure's own totals (e.g. a split parent, a reconciled or stale pending duplicate, or a manual exclusion); consumers summing spending should skip these" },
+              pending: { type: :boolean, description: "The provider reports this transaction as pending (not yet posted)" }
             }
           },
           TransactionCollection: {

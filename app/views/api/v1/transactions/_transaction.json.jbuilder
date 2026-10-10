@@ -92,3 +92,9 @@ end
 # Additional metadata
 json.created_at transaction.created_at.iso8601
 json.updated_at transaction.updated_at.iso8601
+
+# Whether Sure excludes this row from its own totals (a split parent, a reconciled
+# or stale pending duplicate, or a manual exclusion), and whether the provider
+# still reports it as pending.
+json.excluded transaction.entry.excluded
+json.pending transaction.pending?
