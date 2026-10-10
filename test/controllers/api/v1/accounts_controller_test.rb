@@ -205,6 +205,8 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     assert_nil response_body["balance_as_of"]
   end
 
+  # Documents current behaviour for links that predate account_providers (the
+  # backfill should leave none); not a contract.
   test "should expose a null balance time for a legacy-only SimpleFIN link" do
     account = accounts(:depository)
     simplefin_account = build_simplefin_account(balance_date: Time.utc(2026, 10, 8, 14, 30, 0))
@@ -221,7 +223,7 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     assert_nil response_body["balance_as_of"]
   end
 
-  test "index does not look up providers per account" do
+  test "index does not issue per-account provider queries" do
     accounts = [ accounts(:depository), accounts(:credit_card), accounts(:investment) ]
     balance_dates = accounts.each_with_index.to_h do |account, index|
       balance_date = Time.utc(2026, 10, 1 + index, 9, 0, 0)

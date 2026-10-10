@@ -43,7 +43,7 @@ module Account::Linkable
 
   # The institution's own as-of time for this account's balance, or nil when
   # the account is manual or its provider does not report one. Follows the same
-  # first-provider rule as institution_name.
+  # first-provider rule as institution_name (so nil for legacy-only links).
   def balance_as_of
     provider&.balance_as_of
   end
