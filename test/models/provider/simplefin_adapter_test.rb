@@ -69,4 +69,17 @@ class Provider::SimplefinAdapterTest < ActiveSupport::TestCase
   test "parses institution url from org_data" do
     assert_equal "https://testbank.com", @adapter.institution_url
   end
+
+  test "returns the bank's balance date as balance_as_of" do
+    balance_date = Time.utc(2026, 10, 8, 14, 30, 0)
+    @simplefin_account.update!(balance_date: balance_date)
+
+    assert_equal balance_date, @adapter.balance_as_of
+  end
+
+  test "returns nil balance_as_of when the balance date is missing" do
+    @simplefin_account.update!(balance_date: nil)
+
+    assert_nil @adapter.balance_as_of
+  end
 end

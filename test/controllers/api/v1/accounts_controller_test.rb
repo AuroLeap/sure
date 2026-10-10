@@ -130,6 +130,119 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     assert_nullable_equal account.institution_domain, response_body["institution_domain"]
     assert_equal account.created_at.iso8601, response_body["created_at"]
     assert_equal account.updated_at.iso8601, response_body["updated_at"]
+    assert_equal false, response_body["linked"]
+    assert response_body.key?("balance_as_of")
+    assert_nil response_body["balance_as_of"]
+  end
+
+  test "should expose the bank balance time and linked for a SimpleFIN account" do
+    account = accounts(:depository)
+    balance_date = Time.utc(2026, 10, 8, 14, 30, 0)
+    link_simplefin_account(account, balance_date: balance_date)
+
+    get "/api/v1/accounts/#{account.id}", headers: api_headers(@api_key)
+
+    assert_response :success
+    response_body = JSON.parse(response.body)
+    assert_equal true, response_body["linked"]
+    assert_equal balance_date.iso8601, response_body["balance_as_of"]
+
+    get "/api/v1/accounts", params: {}, headers: api_headers(@api_key)
+
+    assert_response :success
+    account_data = JSON.parse(response.body)["accounts"].find { |data| data["id"] == account.id }
+    assert_equal true, account_data["linked"]
+    assert_equal balance_date.iso8601, account_data["balance_as_of"]
+  end
+
+  test "should expose linked false and a null balance time for a manual account" do
+    account = accounts(:depository)
+
+    get "/api/v1/accounts", params: {}, headers: api_headers(@api_key)
+
+    assert_response :success
+    account_data = JSON.parse(response.body)["accounts"].find { |data| data["id"] == account.id }
+    assert_equal false, account_data["linked"]
+    assert account_data.key?("balance_as_of"), "balance_as_of should be present, not omitted"
+    assert_nil account_data["balance_as_of"]
+  end
+
+  test "should expose a null balance time for a SimpleFIN account without one" do
+    account = accounts(:depository)
+    link_simplefin_account(account, balance_date: nil)
+
+    get "/api/v1/accounts/#{account.id}", headers: api_headers(@api_key)
+
+    assert_response :success
+    response_body = JSON.parse(response.body)
+    assert_equal true, response_body["linked"]
+    assert response_body.key?("balance_as_of")
+    assert_nil response_body["balance_as_of"]
+  end
+
+  test "should expose a null balance time for an account linked to another provider" do
+    account = accounts(:depository)
+    plaid_account = PlaidAccount.create!(
+      plaid_item: plaid_items(:one),
+      name: "Plaid Checking",
+      plaid_id: "acc_balance_as_of_1",
+      plaid_type: "depository",
+      plaid_subtype: "checking",
+      currency: "USD",
+      current_balance: 100,
+      available_balance: 100
+    )
+    AccountProvider.create!(account: account, provider: plaid_account)
+
+    assert_instance_of Provider::PlaidAdapter, account.reload.provider
+
+    get "/api/v1/accounts/#{account.id}", headers: api_headers(@api_key)
+
+    assert_response :success
+    response_body = JSON.parse(response.body)
+    assert_equal true, response_body["linked"]
+    assert response_body.key?("balance_as_of")
+    assert_nil response_body["balance_as_of"]
+  end
+
+  test "should expose a null balance time for a legacy-only SimpleFIN link" do
+    account = accounts(:depository)
+    simplefin_account = build_simplefin_account(balance_date: Time.utc(2026, 10, 8, 14, 30, 0))
+    account.update!(simplefin_account_id: simplefin_account.id)
+
+    assert_empty account.reload.account_providers
+
+    get "/api/v1/accounts/#{account.id}", headers: api_headers(@api_key)
+
+    assert_response :success
+    response_body = JSON.parse(response.body)
+    assert_equal true, response_body["linked"]
+    assert response_body.key?("balance_as_of")
+    assert_nil response_body["balance_as_of"]
+  end
+
+  test "index does not look up providers per account" do
+    accounts = [ accounts(:depository), accounts(:credit_card), accounts(:investment) ]
+    balance_dates = accounts.each_with_index.to_h do |account, index|
+      balance_date = Time.utc(2026, 10, 1 + index, 9, 0, 0)
+      link_simplefin_account(account, balance_date: balance_date)
+      [ account.id, balance_date.iso8601 ]
+    end
+
+    queries = capture_sql_queries do
+      get "/api/v1/accounts", params: { per_page: 100 }, headers: api_headers(@api_key)
+    end
+
+    assert_response :success
+    account_rows = JSON.parse(response.body)["accounts"].select { |data| balance_dates.key?(data["id"]) }
+
+    assert_equal accounts.size, account_rows.size
+    account_rows.each do |data|
+      assert_equal true, data["linked"]
+      assert_equal balance_dates[data["id"]], data["balance_as_of"]
+    end
+    assert_empty queries.grep(/FROM "account_providers" WHERE "account_providers"\."account_id" =/)
+    assert_empty queries.grep(/FROM "simplefin_accounts" WHERE "simplefin_accounts"\."id" =/)
   end
 
   test "should return 404 for unknown account on show" do
@@ -263,7 +376,7 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     account = response_body["accounts"].first
 
     # Check required fields are present
-    required_fields = %w[id name balance balance_cents cash_balance cash_balance_cents currency classification account_type]
+    required_fields = %w[id name balance balance_cents cash_balance cash_balance_cents currency classification account_type linked balance_as_of]
     required_fields.each do |field|
       assert account.key?(field), "Account should have #{field} field"
     end
@@ -276,6 +389,8 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     assert account["cash_balance_cents"].is_a?(Integer), "Cash balance cents should be integer"
     assert account["currency"].is_a?(String), "Currency should be string"
     assert %w[asset liability].include?(account["classification"]), "Classification should be asset or liability"
+    assert [ true, false ].include?(account["linked"]), "Linked should be boolean"
+    assert account["balance_as_of"].nil? || account["balance_as_of"].is_a?(String), "Balance as of should be nil or a string"
   end
 
   test "should handle invalid pagination parameters gracefully" do
@@ -307,6 +422,29 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
 
     def api_headers(api_key)
       { "X-Api-Key" => api_key.plain_key }
+    end
+
+    def build_simplefin_account(balance_date:)
+      simplefin_item = SimplefinItem.create!(
+        family: families(:dylan_family),
+        name: "Test SimpleFin Bank",
+        access_url: "https://example.com/access_token_#{SecureRandom.hex(4)}"
+      )
+
+      SimplefinAccount.create!(
+        simplefin_item: simplefin_item,
+        name: "SimpleFin Account",
+        account_id: "sf_#{SecureRandom.hex(4)}",
+        account_type: "checking",
+        currency: "USD",
+        current_balance: 1000,
+        available_balance: 1000,
+        balance_date: balance_date
+      )
+    end
+
+    def link_simplefin_account(account, balance_date:)
+      AccountProvider.create!(account: account, provider: build_simplefin_account(balance_date: balance_date))
     end
 
     def money_cents(money)

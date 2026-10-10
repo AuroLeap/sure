@@ -18,3 +18,5 @@ json.institution_name account.institution_name
 json.institution_domain account.institution_domain
 json.created_at account.created_at.iso8601
 json.updated_at account.updated_at.iso8601
+json.linked account.linked?
+json.balance_as_of account.balance_as_of&.iso8601
