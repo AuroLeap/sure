@@ -947,9 +947,13 @@ end
     posted_entry = create_transaction(account: @account, name: "Posted flags row")
     posted_entry.entryable.update!(extra: { "simplefin" => { "pending" => false } })
 
+    plaid_entry = create_transaction(account: @account, name: "Plaid pending flags row")
+    plaid_entry.entryable.update!(extra: { "plaid" => { "pending" => true } })
+
     assert_equal true, index_row_for(pending_entry.entryable)["pending"]
     assert_equal false, index_row_for(pending_entry.entryable)["excluded"]
     assert_equal false, index_row_for(posted_entry.entryable)["pending"]
+    assert_equal true, index_row_for(plaid_entry.entryable)["pending"]
   end
 
   test "pending duplicate excluded by reconciliation is excluded and still pending" do
@@ -969,20 +973,33 @@ end
   end
 
   test "index adds no per-transaction queries for excluded and pending" do
-    3.times do |i|
-      entry = create_transaction(account: @account, name: "Flag query row #{i}")
+    account = @family.accounts.create!(name: "Flag Query Account", balance: 0, currency: "USD", accountable: Depository.new)
+    add_flag_row = lambda do |i|
+      entry = create_transaction(account: account, name: "Flag query row #{i}")
       entry.entryable.update!(extra: { "simplefin" => { "pending" => i.odd? } })
       entry.update!(excluded: i.zero?)
     end
 
+    index_params = { account_id: account.id, per_page: 100 }
+    add_flag_row.call(0)
+    one_row_queries = capture_sql_queries do
+      get api_v1_transactions_url, params: index_params, headers: api_headers(@api_key)
+    end
+    assert_response :success
+    assert_equal 1, JSON.parse(response.body)["transactions"].size
+
+    add_flag_row.call(1)
+    add_flag_row.call(2)
     queries = capture_sql_queries do
-      get api_v1_transactions_url, params: { per_page: 100 }, headers: api_headers(@api_key)
+      get api_v1_transactions_url, params: index_params, headers: api_headers(@api_key)
     end
 
     assert_response :success
     rows = JSON.parse(response.body)["transactions"]
+    assert_equal 3, rows.size
     assert rows.count { |row| row["excluded"] } >= 1
     assert rows.count { |row| row["pending"] } >= 1
+    assert_equal one_row_queries.size, queries.size, "Query count should not grow with the number of rows"
     assert_empty queries.grep(/SELECT "transactions"\.\* FROM "transactions" WHERE "transactions"\."id" =/)
     assert_empty queries.grep(/SELECT "entries"\.\* FROM "entries" WHERE "entries"\."id" =/)
     assert_empty queries.grep(/SELECT "entries"\.\* FROM "entries" WHERE "entries"\."entryable_type" = \$1 AND "entries"\."entryable_id" =/)
@@ -995,7 +1012,10 @@ end
     end
 
     def index_row_for(transaction)
-      get api_v1_transactions_url, params: { per_page: 100 }, headers: api_headers(@api_key)
+      entry = transaction.entry
+      get api_v1_transactions_url,
+          params: { account_id: entry.account_id, search: entry.name, per_page: 100 },
+          headers: api_headers(@api_key)
       assert_response :success
 
       row = JSON.parse(response.body)["transactions"].find { |data| data["id"] == transaction.id }

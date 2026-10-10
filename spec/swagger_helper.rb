@@ -902,7 +902,7 @@ RSpec.configure do |config|
               transfer: { '$ref' => '#/components/schemas/Transfer', nullable: true },
               created_at: { type: :string, format: :'date-time' },
               updated_at: { type: :string, format: :'date-time' },
-              excluded: { type: :boolean, description: "Excluded from Sure's own totals (e.g. a split parent, a reconciled or stale pending duplicate, or a manual exclusion); consumers summing spending should skip these" },
+              excluded: { type: :boolean, description: "Excluded from Sure's own totals (a split parent, a reconciled or stale pending duplicate, or a manual exclusion). Does not cover transfers or pending status; filter those separately" },
               pending: { type: :boolean, description: "The provider reports this transaction as pending (not yet posted)" }
             }
           },
