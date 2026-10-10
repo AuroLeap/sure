@@ -451,6 +451,7 @@ components:
       - status
       - created_at
       - updated_at
+      - linked
       properties:
         id:
           type: string
@@ -496,6 +497,15 @@ components:
         updated_at:
           type: string
           format: date-time
+        linked:
+          type: boolean
+        balance_as_of:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the institution last reported this balance (the bank's
+            time, not Sure's sync time). Null for manual accounts and for providers
+            that do not report one
     AccountCollection:
       type: object
       required:

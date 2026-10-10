@@ -41,6 +41,13 @@ module Account::Linkable
     @provider ||= account_providers.first&.adapter
   end
 
+  # The institution's own as-of time for this account's balance, or nil when
+  # the account is manual or its provider does not report one. Follows the same
+  # first-provider rule as institution_name.
+  def balance_as_of
+    provider&.balance_as_of
+  end
+
   # Returns all provider adapters for this account
   def providers
     @providers ||= account_providers.map(&:adapter).compact

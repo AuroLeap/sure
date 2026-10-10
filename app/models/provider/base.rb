@@ -82,6 +82,14 @@ class Provider::Base
     false
   end
 
+  # The institution's own as-of time for the account balance.
+  # Override in subclass if the provider reports one. Return nil otherwise:
+  # this must never be the time Sure fetched or synced the balance.
+  # @return [Time, nil] When the institution says the balance was true, or nil
+  def balance_as_of
+    nil
+  end
+
   # Provider-specific raw data payload
   # @return [Hash, nil] The raw payload from the provider
   def raw_payload

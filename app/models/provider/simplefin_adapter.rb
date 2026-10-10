@@ -84,4 +84,9 @@ class Provider::SimplefinAdapter < Provider::Base
   def institution_color
     item&.institution_color
   end
+
+  # The bank's own timestamp for the balance (SimpleFIN "balance-date")
+  def balance_as_of
+    provider_account.balance_date
+  end
 end
