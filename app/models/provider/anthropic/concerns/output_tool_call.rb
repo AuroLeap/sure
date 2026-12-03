@@ -19,6 +19,10 @@ module Provider::Anthropic::Concerns::OutputToolCall
   # Model ids seen rejecting a forced tool_choice in this process.
   MODELS_REJECTING_FORCED_TOOL_CHOICE = Concurrent::Set.new
 
+  # Matches the provider's explicit rejection of forced tool_choice, e.g.
+  # `tool_choice: type "tool" and "any" are not supported for this model.`.
+  FORCED_TOOL_CHOICE_REJECTED_PATTERN = /tool_choice.*type\s+\\?["']?tool\\?["']?.*not supported/i
+
   def self.forget_rejecting_models!
     MODELS_REJECTING_FORCED_TOOL_CHOICE.clear
   end
@@ -57,10 +61,16 @@ module Provider::Anthropic::Concerns::OutputToolCall
     end
 
     # The API answers a forced tool_choice on such a model with a 400 whose
-    # message names tool_choice; any other 400 is a real error and re-raised.
+    # message states that tool_choice type "tool" is not supported; any other
+    # 400 (even one naming tool_choice) is a real error and re-raised.
     def forced_tool_choice_rejected?(error)
-      body_message = error.body.dig(:error, :message) if error.respond_to?(:body) && error.body.is_a?(Hash)
-      text = [ body_message, error.message ].compact.join(" ")
-      text.include?("tool_choice")
+      body_message =
+        if error.respond_to?(:body) && error.body.is_a?(Hash)
+          payload = error.body[:error] || error.body["error"]
+          payload[:message] || payload["message"] if payload.is_a?(Hash)
+        end
+      text = body_message.to_s
+      text = error.message.to_s if text.empty?
+      FORCED_TOOL_CHOICE_REJECTED_PATTERN.match?(text)
     end
 end
