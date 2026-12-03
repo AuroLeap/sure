@@ -1,5 +1,6 @@
 class Provider::Anthropic::ProviderMerchantEnhancer
   include Provider::Anthropic::Concerns::UsageRecorder
+  include Provider::Anthropic::Concerns::OutputToolCall
 
   TOOL_NAME = "report_enhancements".freeze
 
@@ -19,13 +20,10 @@ class Provider::Anthropic::ProviderMerchantEnhancer
       merchants: merchants
     })
 
-    response = client.messages.create(
-      model: model,
-      max_tokens: max_tokens,
-      system_: instructions,
+    response = create_with_output_tool(
+      system: instructions,
       messages: [ { role: "user", content: user_message } ],
-      tools: [ output_tool ],
-      tool_choice: { type: "tool", name: TOOL_NAME, disable_parallel_tool_use: true }
+      tool: output_tool
     )
 
     enhanced = extract_enhancements(response)

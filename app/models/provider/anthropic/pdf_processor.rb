@@ -1,5 +1,6 @@
 class Provider::Anthropic::PdfProcessor
   include Provider::Anthropic::Concerns::UsageRecorder
+  include Provider::Anthropic::Concerns::OutputToolCall
 
   TOOL_NAME = "report_document_analysis".freeze
 
@@ -36,13 +37,10 @@ class Provider::Anthropic::PdfProcessor
       pdf_size: pdf_content&.bytesize
     })
 
-    response = client.messages.create(
-      model: model,
-      max_tokens: max_tokens,
-      system_: instructions,
+    response = create_with_output_tool(
+      system: instructions,
       messages: [ { role: "user", content: user_content } ],
-      tools: [ output_tool ],
-      tool_choice: { type: "tool", name: TOOL_NAME, disable_parallel_tool_use: true }
+      tool: output_tool
     )
 
     parsed = extract_tool_input(response)
