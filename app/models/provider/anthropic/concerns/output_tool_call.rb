@@ -19,9 +19,10 @@ module Provider::Anthropic::Concerns::OutputToolCall
   # Model ids seen rejecting a forced tool_choice in this process.
   MODELS_REJECTING_FORCED_TOOL_CHOICE = Concurrent::Set.new
 
-  # Matches the provider's explicit rejection of forced tool_choice, e.g.
+  # Matches the provider's explicit rejection of forced tool_choice:
   # `tool_choice: type "tool" and "any" are not supported for this model.`.
-  FORCED_TOOL_CHOICE_REJECTED_PATTERN = /tool_choice.*type\s+\\?["']?tool\\?["']?.*not supported/i
+  FORCED_TOOL_CHOICE_REJECTED_PATTERN =
+    /tool_choice:\s+type\s+\\?"tool\\?"\s+and\s+\\?"any\\?"\s+are\s+not\s+supported\s+for\s+this\s+model\b/i
 
   def self.forget_rejecting_models!
     MODELS_REJECTING_FORCED_TOOL_CHOICE.clear

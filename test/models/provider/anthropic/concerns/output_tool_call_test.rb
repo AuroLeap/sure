@@ -70,6 +70,22 @@ class Provider::Anthropic::Concerns::OutputToolCallTest < ActiveSupport::TestCas
     assert_equal "tool", sent.first[:tool_choice][:type]
   end
 
+  test "re-raises a near-match tool_choice not-supported bad request without caching the model" do
+    failing = mock
+    failing.expects(:create).once.raises(bad_request('tool_choice: type "toolbox" is not supported.'))
+
+    assert_raises(Anthropic::Errors::BadRequestError) do
+      categorizer(stub(messages: failing), REJECTING_MODEL).auto_categorize
+    end
+
+    sent = []
+    messages = mock
+    messages.expects(:create).once.with { |params| sent << params; true }.returns(categorization_response)
+    categorizer(stub(messages: messages), REJECTING_MODEL).auto_categorize
+
+    assert_equal "tool", sent.first[:tool_choice][:type]
+  end
+
   test "still fails loudly when the model answers without the tool" do
     messages = mock
     messages.expects(:create).twice.raises(tool_choice_rejection)
