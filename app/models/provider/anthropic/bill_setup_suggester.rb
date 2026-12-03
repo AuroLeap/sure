@@ -1,5 +1,6 @@
 class Provider::Anthropic::BillSetupSuggester
   include Provider::Anthropic::Concerns::UsageRecorder
+  include Provider::Anthropic::Concerns::OutputToolCall
 
   TOOL_NAME = "report_bill_setup".freeze
 
@@ -22,13 +23,10 @@ class Provider::Anthropic::BillSetupSuggester
       configure_mode: current_config.present?
     })
 
-    response = client.messages.create(
-      model: model,
-      max_tokens: max_tokens,
-      system_: instructions,
+    response = create_with_output_tool(
+      system: instructions,
       messages: [ { role: "user", content: user_message } ],
-      tools: [ output_tool ],
-      tool_choice: { type: "tool", name: TOOL_NAME, disable_parallel_tool_use: true }
+      tool: output_tool
     )
 
     result = build_suggestion(extract_input(response))
