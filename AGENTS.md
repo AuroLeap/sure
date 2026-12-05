@@ -40,9 +40,11 @@ contributions.
   the development branch does not have yet, ask the Owner whether to take them
   before merging. Local sessions commit, and push the development branch once
   the cross-family review is clean (the Owner, 2026-12-05). In a public repo
-  (projectm, systemless), check that the privacy hooks are on
-  (`git config core.hooksPath` prints `.githooks`) before committing or
-  pushing; they refuse anything private.
+  (projectm, systemless, sure), check that the privacy hooks are on before
+  committing or pushing: `git config core.hooksPath` names the folder that
+  HomeHub's `scripts/privacy/public-repo-hooks/README.md` gives for that repo,
+  and that folder holds the hooks (git skips a missing hook silently). They
+  block a commit or push when the scanner finds private or secret information.
 
 ### Where the work is tracked
 
