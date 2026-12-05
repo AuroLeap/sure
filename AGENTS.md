@@ -34,13 +34,15 @@ contributions.
   online branch, so the work is reachable away from the Owner's computer.
   Never push the development branch or `main`, and open no pull request unless
   the Owner asks.
-- **Local sessions** (on the Owner's own computer) work on `dev` and merge
-  `main` into it when `main` has something new. When an online branch holds
-  changes `dev` does not have yet, ask the Owner whether to take them before
-  merging. Local sessions commit and push `dev` once the cross-family review
-  is clean (the Owner, 2026-12-05). In a public repo (projectm, systemless),
-  check that the privacy hooks are on (`git config core.hooksPath` prints
-  `.githooks`) before the first commit, so nothing private is committed.
+- **Local sessions** (on the Owner's own computer) work on the development
+  branch (`dev`, or the branch a fork's line above names) and merge `main`
+  into it when `main` has something new. When an online branch holds changes
+  the development branch does not have yet, ask the Owner whether to take them
+  before merging. Local sessions commit, and push the development branch once
+  the cross-family review is clean (the Owner, 2026-12-05). In a public repo
+  (projectm, systemless), check that the privacy hooks are on
+  (`git config core.hooksPath` prints `.githooks`) before committing or
+  pushing; they refuse anything private.
 
 ### Where the work is tracked
 
