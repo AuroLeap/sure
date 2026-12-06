@@ -1658,6 +1658,8 @@ components:
       - tags
       - created_at
       - updated_at
+      - excluded
+      - pending
       properties:
         id:
           type: string
@@ -1705,6 +1707,14 @@ components:
         updated_at:
           type: string
           format: date-time
+        excluded:
+          type: boolean
+          description: Excluded from Sure's own totals (a split parent, a reconciled
+            or stale pending duplicate, or a manual exclusion). Does not cover transfers
+            or pending status; filter those separately
+        pending:
+          type: boolean
+          description: The provider reports this transaction as pending (not yet posted)
     TransactionCollection:
       type: object
       required:
