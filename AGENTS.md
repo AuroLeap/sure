@@ -72,6 +72,15 @@ contributions.
   defects, but the user's path comes first.
 - **Tests can go.** Delete or refactor test cases whenever that helps
   long-term maintenance, as long as every requirement stays covered.
+- **A row that only restates an Owner ruling needs no sign-off** (the Owner,
+  2026-12-05). When a requirement or test row says no more than a ruling the
+  Owner has already recorded (an open item closed in HomeHub, or a ruling
+  quoted in the repo's status log), the session or agent run that delivers it
+  moves the row out of draft once the tests that trace to it pass, and names
+  the ruling in the status log. A row that adds intent the Owner has not ruled
+  on stays in draft for the Owner. For these rows this wins over a repo's
+  older rule that rows or gates wait for human approval; advancing a gate
+  itself stays the Owner's.
 
 ### Review
 
