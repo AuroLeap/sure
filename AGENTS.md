@@ -14,7 +14,7 @@ tests and review, this section wins over anything older elsewhere in this
 guide; in a fork, the upstream's guidance still governs code style and
 contributions.
 
-**This repo:** sure. Open items: HomeHub's work ledger. Requirement spine: none of its own; it is a fork of we-promise/sure. Development branch: `auroleap-bank-stale-capability`.
+**This repo:** sure. Open items: HomeHub's work ledger. Requirement spine: none of its own; it is a fork of we-promise/sure. Development branch: `dev`.
 
 ### Branches
 
