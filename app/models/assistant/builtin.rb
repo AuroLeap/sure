@@ -4,6 +4,10 @@ class Assistant::Builtin < Assistant::Base
 
   attr_reader :instructions
 
+  # Raised when the chat has already given up on the turn, so the job stops
+  # before running more tools or recording anything on the cleared bubble.
+  TurnAbandoned = Class.new(StandardError)
+
   class << self
     def for_chat(chat)
       config = config_for(chat)
@@ -45,7 +49,19 @@ class Assistant::Builtin < Assistant::Base
       end
     end
 
+    # Tool calls can change the user's data. Once the chat watchdog has told
+    # the user this turn failed and offered Retry, the turn must not go on
+    # changing things behind that error.
+    responder.on(:tool_calls_requested) do
+      raise TurnAbandoned if assistant_message.abandoned?
+    end
+
     responder.on(:response) do |data|
+      # The watchdog can also give up while a tool runs (a turn past the running
+      # limit). Attaching tool calls to the cleared bubble, or chaining the next
+      # turn onto a reply the user never saw, would follow.
+      raise TurnAbandoned if assistant_message.abandoned?
+
       if data[:function_tool_calls].present?
         assistant_message.tool_calls.concat(data[:function_tool_calls])
         latest_response_id = data[:id]
@@ -55,6 +71,10 @@ class Assistant::Builtin < Assistant::Base
     end
 
     responder.respond(previous_response_id: latest_response_id)
+  rescue TurnAbandoned
+    # The watchdog already cleared the bubble and showed the error; a second
+    # error here would only repeat it.
+    Rails.logger.info("Assistant turn for message #{message.id} stopped: the chat gave up on it")
   rescue => e
     if assistant_message&.persisted?
       if assistant_message.content.blank?

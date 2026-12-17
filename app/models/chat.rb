@@ -133,11 +133,16 @@ class Chat < ApplicationRecord
   end
 
   # How long a pending "Thinking…" bubble may wait before the browser watchdog
-  # reports it as undelivered. Configurable because a local model on slow
-  # hardware can legitimately take minutes to produce its first token, and the
-  # custom OpenAI-compatible provider path is non-streaming — so nothing renders
-  # until the whole generation finishes.
+  # reports it as undelivered. The server declines that report while a live
+  # worker is still running the turn (see `handle_undelivered_response!`), so a
+  # long run of tool calls or a slow local model keeps its bubble; this value
+  # decides how soon a reply that no worker is running gets reported.
   DEFAULT_RESPONSE_TIMEOUT = 90.seconds
+
+  # How long a turn whose job is still running may keep its bubble. A job
+  # wedged in a call with no timeout must not spin "Thinking…" forever with no
+  # Retry. Never below the configured response timeout.
+  RUNNING_RESPONSE_LIMIT = 30.minutes
 
   # Floor on the configured value. Below this the watchdog would fire during
   # normal cloud-model latency and kill healthy responses.
@@ -172,6 +177,10 @@ class Chat < ApplicationRecord
     def undelivered_response_timeout
       response_timeout - SERVER_TIMEOUT_GRACE
     end
+
+    def running_response_limit
+      [ RUNNING_RESPONSE_LIMIT, response_timeout ].max
+    end
   end
 
   # Handles the case where an assistant response was never delivered — the
@@ -184,8 +193,12 @@ class Chat < ApplicationRecord
   # row lock + a server-side age check: we re-read the row under lock and only act
   # if it is *still* pending and has genuinely waited past the timeout, so we never
   # race a worker that is finishing a legitimate (slow) response.
+  #
+  # A reply whose job a live worker is still running is slow, not undelivered,
+  # so the report is declined and the watchdog asks again on its next tick.
   def handle_undelivered_response!(assistant_message)
     return false unless assistant_message.is_a?(AssistantMessage)
+    return false if response_still_running?(assistant_message)
 
     resolved = assistant_message.with_lock do
       next false unless assistant_message.pending?
@@ -209,6 +222,15 @@ class Chat < ApplicationRecord
   end
 
   private
+
+    # Asked outside the row lock, because it is a Redis round trip. If the job
+    # finishes in between, the lock's re-read finds the reply no longer pending.
+    def response_still_running?(assistant_message)
+      return false unless assistant_message.pending?
+      return false if assistant_message.created_at <= self.class.running_response_limit.ago
+
+      AssistantResponseJob.running_for?(assistant_message)
+    end
 
     def undelivered_error_payload(assistant_message)
       {

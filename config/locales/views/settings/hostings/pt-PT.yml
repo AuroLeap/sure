@@ -142,9 +142,9 @@ pt-PT:
         max_items_per_call_label: Máx. de Itens por Lote (Opcional)
         max_items_per_call_help: "Limite superior para os lotes de categorização automática / deteção de comerciantes. Predefinição: 25. Lotes maiores são automaticamente divididos para caberem na janela de contexto."
         ai_response_timeout_heading: Tempo Limite de Resposta do Chat
-        ai_response_timeout_description: Quanto tempo o chat espera pelo assistente antes de mostrar um erro de "sem resposta". Aumente isto se executar um modelo local em hardware lento — as respostas dos serviços compatíveis com OpenAI não são transmitidas em fluxo e as rondas de chamadas de ferramentas não mostram nada, pelo que o chat pode permanecer em "A pensar…" durante toda a vez.
+        ai_response_timeout_description: Quanto tempo o chat espera antes de mostrar um erro de "sem resposta" para uma resposta que nenhum processo em segundo plano está a executar. Enquanto um processo ainda trabalha na resposta, o chat continua a esperar, pelo que modelos locais lentos não precisam de um valor maior.
         ai_response_timeout_label: Tempo Limite de Resposta em Segundos (Opcional)
-        ai_response_timeout_help: "Predefinição: 90. Isto cobre toda a vez, por isso dimensione-o como uma soma: (1 + ASSISTANT_MAX_TOOL_CALL_ITERATIONS) × OPENAI_REQUEST_TIMEOUT, mais o tempo de execução e de fila da ferramenta. Reduzir ASSISTANT_MAX_TOOL_CALL_ITERATIONS diminui o tamanho necessário e é, muitas vezes, a melhor alavanca em hardware lento."
+        ai_response_timeout_help: "Predefinição: 90. Enquanto um processo em segundo plano ainda trabalha na resposta, o chat continua a esperar, até 30 minutos. AI_RESPONSE_TIMEOUT substitui este campo."
         title: OpenAI
       yahoo_finance_settings:
         title: Yahoo Finance

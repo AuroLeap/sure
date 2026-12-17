@@ -75,6 +75,20 @@ class MessagesControllerTest < ActionDispatch::IntegrationTest
     assert_not Message.exists?(pending.id)
   end
 
+  # A turn that chains many tool calls can run for minutes. The watchdog fires
+  # on elapsed time alone, so while a worker is still running the turn the
+  # server must decline retryably and leave the reply to arrive.
+  test "report_timeout declines while a worker is still running the reply" do
+    pending = @chat.messages.create!(type: "AssistantMessage", content: "", ai_model: "gpt-4.1", status: :pending, created_at: 5.minutes.ago)
+    AssistantResponseJob.stubs(:running_for?).returns(true)
+
+    post report_timeout_chat_message_url(@chat, pending)
+
+    assert_response :conflict
+    assert pending.reload.pending?
+    assert_nil @chat.reload.error
+  end
+
   test "report_timeout cannot touch another user's chat" do
     other_chat = users(:family_member).chats.first
     pending = other_chat.messages.create!(type: "AssistantMessage", content: "", ai_model: "gpt-4.1", status: :pending)

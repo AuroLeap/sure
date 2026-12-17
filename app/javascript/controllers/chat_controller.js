@@ -3,11 +3,12 @@ import { Controller } from "@hotwired/stimulus";
 export default class extends Controller {
   static targets = ["messages", "form", "input", "submit", "pendingResponse"];
   static values = {
-    // How long a pending "Thinking…" bubble may wait before we assume the
-    // background worker never delivered a response. Generous so slow models or
-    // tool calls don't trip it. Set from the server (`Chat.response_timeout_ms`)
-    // so self-hosters running local models can raise it; this default only
-    // applies if the value is missing from the markup.
+    // How long a pending "Thinking…" bubble may wait before we ask the server
+    // whether the response was lost. The server declines (409) while a worker
+    // is still running the turn, and we ask again on the next tick, so slow
+    // models and long tool-call chains keep their bubble. Set from the server
+    // (`Chat.response_timeout_ms`); this default only applies if the value is
+    // missing from the markup.
     responseTimeout: { type: Number, default: 90000 },
     // How often to re-check pending bubbles.
     pollInterval: { type: Number, default: 5000 },

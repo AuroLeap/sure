@@ -21,6 +21,15 @@ class AssistantMessage < Message
     save!
   end
 
+  # True once the chat watchdog has given up on this turn: it destroys a blank
+  # bubble and demotes a partial one to `failed`. The watchdog runs in the web
+  # process and the job holds its own in-memory copy, so this reads the row.
+  def abandoned?
+    return false unless persisted?
+
+    !self.class.where(id: id).where.not(status: "failed").exists?
+  end
+
   private
 
     # Flips pending -> complete with a conditional UPDATE, so the check and the

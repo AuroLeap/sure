@@ -110,7 +110,7 @@ fr:
       openai_settings:
         access_token_label: Jeton d'accès
         access_token_placeholder: Entrez votre jeton d'accès ici
-        ai_response_timeout_help: 'Valeur par défaut : 90. S''applique uniquement au chien de garde du tour complet dans le chat : dimensionnez-le comme une somme, soit (1 + ASSISTANT_MAX_TOOL_CALL_ITERATIONS) × délai de requête, plus le temps d''exécution des outils et d''attente en file. AI_RESPONSE_TIMEOUT prime sur ce champ.'
+        ai_response_timeout_help: 'Valeur par défaut : 90. Durée pendant laquelle le chat attend avant de signaler une réponse qu''aucun processus en arrière-plan n''exécute. Tant qu''un processus travaille encore sur la réponse, le chat continue d''attendre, jusqu''à 30 minutes. AI_RESPONSE_TIMEOUT prime sur ce champ.'
         ai_response_timeout_label: Délai de réponse en secondes (facultatif)
         budget_description: S'applique à chaque appel LLM — historique de discussion, auto-catégorisation, détection de marchand et traitement PDF. Les valeurs par défaut sont conservatrices pour les modèles locaux à petit contexte. Augmentez-les pour les modèles cloud avec des fenêtres de contexte plus grandes.
         budget_heading: Budget de tokens

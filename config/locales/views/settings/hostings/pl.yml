@@ -185,10 +185,7 @@ pl:
       openai_settings:
         access_token_label: Token dostępu
         access_token_placeholder: Wprowadź tutaj token dostępu
-        ai_response_timeout_help: 'Domyślnie: 90. Obejmuje całą turę, więc licz to
-          jako sumę: (1 + ASSISTANT_MAX_TOOL_CALL_ITERATIONS) × OPENAI_REQUEST_TIMEOUT,
-          plus czas wykonania narzędzi i czas w kolejce. Obniżenie ASSISTANT_MAX_TOOL_CALL_ITERATIONS
-          zmniejsza potrzebną wartość i często jest lepszą dźwignią na wolnym sprzęcie.'
+        ai_response_timeout_help: 'Domyślnie: 90. Jak długo czat czeka, zanim zgłosi odpowiedź, której nie wykonuje żaden proces w tle. Dopóki proces nadal pracuje nad odpowiedzią, czat czeka dalej, do 30 minut. AI_RESPONSE_TIMEOUT zastępuje to pole.'
         ai_response_timeout_label: Limit czasu odpowiedzi w sekundach (opcjonalnie)
         budget_description: Dotyczy wywołań kompatybilnych z OpenAI (czat, auto-kategoryzacja,
           wykrywanie kontrahenta i przetwarzanie PDF). Wartości domyślne są ostrożne

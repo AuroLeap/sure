@@ -195,7 +195,7 @@ tr:
         openai_request_timeout_label: Saniye Cinsinden İstek Zaman Aşımı (İsteğe Bağlı)
         openai_request_timeout_help: 'Varsayılan: 60. Otomatik kategorizasyon, satıcı tespiti, sohbet, PDF işleme ve vektör deposu çağrıları dahil her OpenAI uyumlu HTTP isteğine uygulanır. OPENAI_REQUEST_TIMEOUT bu alanı geçersiz kılar.'
         ai_response_timeout_label: Saniye Cinsinden Yanıt Zaman Aşımı (İsteğe Bağlı)
-        ai_response_timeout_help: 'Varsayılan: 90. Yalnızca sohbetin tüm yanıt turunu izleyen zamanlayıcıya uygulanır; bu yüzden toplam olarak hesaplayın: (1 + ASSISTANT_MAX_TOOL_CALL_ITERATIONS) × istek zaman aşımı, artı araç çalıştırma ve kuyruk süresi. AI_RESPONSE_TIMEOUT bu alanı geçersiz kılar.'
+        ai_response_timeout_help: 'Varsayılan: 90. Sohbetin, hiçbir arka plan işleminin çalıştırmadığı bir yanıtı bildirmeden önce ne kadar bekleyeceği. Bir işlem yanıt üzerinde çalışmaya devam ettiği sürece sohbet 30 dakikaya kadar beklemeyi sürdürür. AI_RESPONSE_TIMEOUT bu alanı geçersiz kılar.'
       provider_selection:
         binance_public_hint: ücretsiz, API anahtarı gerekmez -- yalnızca kripto (BTC,
           ETH vb.)

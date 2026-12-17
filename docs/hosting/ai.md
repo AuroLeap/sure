@@ -272,14 +272,10 @@ OPENAI_REQUEST_TIMEOUT=180
 # lowering this is the cheapest way to keep a turn inside the timeout below.
 ASSISTANT_MAX_TOOL_CALL_ITERATIONS=2
 
-# Whole-turn budget before the chat gives up and shows a "no response" error.
-# Responses from custom providers are not streamed and tool-call rounds display
-# nothing, so this covers every call the turn makes, not just the first token.
-# Size it as a sum:
-#   (1 + ASSISTANT_MAX_TOOL_CALL_ITERATIONS) * OPENAI_REQUEST_TIMEOUT
-#     + tool execution + queue wait
-# Here (1 + 2) * 180 = 540s of model time, plus headroom, so 720.
-AI_RESPONSE_TIMEOUT=720
+# How long the chat waits before reporting a reply that no worker is running.
+# While a worker is still on the reply the chat keeps waiting (up to 30 min),
+# so the default 90 is fine even for slow local models.
+# AI_RESPONSE_TIMEOUT=90
 
 # Optional: enable debug logging in the AI chat
 AI_DEBUG_MODE=true 
@@ -291,7 +287,7 @@ AI_DEBUG_MODE=true
 - If you don't set a model, chats will fail with a validation error
 - Auto-categorization uses a conservative default `LLM_CONTEXT_WINDOW=2048`, so large category lists or schemas can exhaust the prompt budget before any transactions are sent
 - If requests start timing out after raising `LLM_CONTEXT_WINDOW`, increase `OPENAI_REQUEST_TIMEOUT` too; these are separate limits. You can also set this in **Settings → Self-Hosting → OpenAI → Request Timeout** when the environment variable is not configured.
-- Responses from custom providers are **not streamed** — the chat shows "Thinking…" until the entire reply is generated, and a turn that chains tool calls stays there through every round, since tool-call responses have no text to display. If the chat errors while your model is clearly still working, raise `AI_RESPONSE_TIMEOUT` or lower `ASSISTANT_MAX_TOOL_CALL_ITERATIONS`; `OPENAI_REQUEST_TIMEOUT` alone will not help. `AI_RESPONSE_TIMEOUT` has to cover the whole turn, so size it as `(1 + ASSISTANT_MAX_TOOL_CALL_ITERATIONS) × OPENAI_REQUEST_TIMEOUT` plus tool execution and queue wait — a sum, not simply a larger number than the per-call limit
+- Responses from custom providers are **not streamed** — the chat shows "Thinking…" until the entire reply is generated, and a turn that chains tool calls stays there through every round, since tool-call responses have no text to display. The chat keeps waiting while a worker is still running the turn, so `AI_RESPONSE_TIMEOUT` does not need raising for slow models; if a single model call times out, raise `OPENAI_REQUEST_TIMEOUT`, and lower `ASSISTANT_MAX_TOOL_CALL_ITERATIONS` to shorten the longest turn
 
 ### Docker Compose Example
 
@@ -1252,32 +1248,23 @@ Then restart both `web` and `worker` so the new env var is loaded. If you are us
 
 **Symptom:** The chat shows "Thinking…" for a while, then an error saying the assistant is not available — but the model does produce a reply and LLM Usage shows tokens were generated.
 
-**Cause:** Three settings interact here, measured over different spans:
+**How the chat decides a reply was lost:** once a pending reply has waited `AI_RESPONSE_TIMEOUT` seconds (default `90`, counted from when the message was queued), the browser asks the server whether it was lost. The server checks Sidekiq's process heartbeat. If a live worker is still running that reply's job, the server says no and the browser asks again five seconds later, so a turn that chains many tool calls keeps its "Thinking…" bubble until it finishes. A reply is reported as lost only when no worker is running its job: the worker is down, has not picked the job up, or died mid-turn (a dead worker drops out of the heartbeat within about a minute). A turn still running after 30 minutes, or after `AI_RESPONSE_TIMEOUT` if that is longer, is reported as lost too, so a job stuck in a call cannot spin forever.
 
-- `OPENAI_REQUEST_TIMEOUT` (default `60`) — applies to **each HTTP call** to the model, on its own.
+When the chat does report a reply as lost, its job stops before its next round of tool calls, so a turn the user was told had failed does not go on changing their data.
+
+`AI_RESPONSE_TIMEOUT` therefore decides how soon a missing worker is noticed. Raise it only if your queue is often backed up for longer than that, because jobs waiting in the queue are not running yet.
+
+**Cause, when the error is a timeout:** the per-call limits still end a turn:
+
+- `OPENAI_REQUEST_TIMEOUT` (default `60`) — applies to **each HTTP call** to the model, on its own. A call that exceeds it fails the turn with a timeout error.
 - `ASSISTANT_MAX_TOOL_CALL_ITERATIONS` (default `8`) — how many chained tool-call rounds one turn may make. A turn costs up to `1 + this` model calls. On the final permitted round the model is offered no tools, so it answers in text instead of erroring.
-- `AI_RESPONSE_TIMEOUT` (default `90`) — covers the **whole turn**, and its clock starts when the message is queued, so Sidekiq queue time counts against it.
 
-Responses from custom OpenAI-compatible providers are **not streamed**, so nothing appears in the chat until the entire reply is generated. Worse, the assistant only shows text once a response actually contains some — a tool-call-only response produces nothing to display — so a turn that chains several tool calls sits on "Thinking…" through all of them. At the defaults the worst case is nine sequential model calls plus eight tool-round executions.
-
-**Fix:** size `AI_RESPONSE_TIMEOUT` as a **sum**, not simply as a number larger than the per-call limit:
-
-```text
-AI_RESPONSE_TIMEOUT ≥ (1 + ASSISTANT_MAX_TOOL_CALL_ITERATIONS) × OPENAI_REQUEST_TIMEOUT
-                      + tool execution + queue wait
-```
-
-You have two levers, and the cheaper one is usually the tool-call cap, because it divides the first term. With `ASSISTANT_MAX_TOOL_CALL_ITERATIONS=2` a turn costs at most three model calls instead of nine, cutting the timeout you need by two-thirds. The trade-off is that genuinely long tool chains fail earlier, with a clear "exceeded the tool-call limit" error rather than a timeout.
+Responses from custom OpenAI-compatible providers are **not streamed**, so nothing appears in the chat until the entire reply is generated, and a tool-call-only response produces nothing to display. A local model on slow hardware therefore needs a larger `OPENAI_REQUEST_TIMEOUT`; lowering `ASSISTANT_MAX_TOOL_CALL_ITERATIONS` shortens the longest turn.
 
 ```bash
 OPENAI_REQUEST_TIMEOUT=300
 ASSISTANT_MAX_TOOL_CALL_ITERATIONS=2
-AI_RESPONSE_TIMEOUT=1200   # (1 + 2) × 300 = 900, plus 300 headroom
 ```
-
-Keeping the full eight iterations at 300s per call would instead need `9 × 300 = 2700` plus headroom — which is why lowering the cap is usually the better trade.
-
-If `AI_RESPONSE_TIMEOUT` ends up below what the turn actually takes, you get a generic "no response" instead of the specific timeout error, and the job keeps running and burning tokens after the chat has given up.
 
 `OPENAI_REQUEST_TIMEOUT` and `AI_RESPONSE_TIMEOUT` can also be set at **Settings → Self-Hosting → OpenAI → Timeouts**, which takes effect without a restart when the corresponding environment variable is not configured. Environment variables win over the settings fields. The minimum accepted chat response timeout is `30`.
 

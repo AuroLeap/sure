@@ -292,6 +292,70 @@ class AssistantTest < ActiveSupport::TestCase
     assert_includes @chat.reload.technical_error_message, "tool-call limit"
   end
 
+  # The watchdog can give up on a turn while the job still waits on the model.
+  # Tool calls can change the user's data, and the user has already been told
+  # the turn failed, so the job must stop before running them and add no
+  # second error.
+  test "stops before its tool calls once the chat has given up on the turn" do
+    @assistant.expects(:get_model_provider).with("gpt-4.1").returns(@provider).once
+    Assistant::Function::GetAccounts.any_instance.expects(:call).never
+
+    tools = provider_response_chunk(
+      id: "1",
+      model: "gpt-4.1",
+      messages: [],
+      function_requests: [
+        provider_function_request(id: "1", call_id: "1", function_name: "get_accounts", function_args: "{}")
+      ]
+    )
+    pending = AssistantMessage.create!(chat: @chat, content: "", ai_model: @message.ai_model, status: :pending)
+
+    @provider.expects(:chat_response).once.with do |_message, **options|
+      # The web process clears the bubble while the model is still answering.
+      AssistantMessage.find(pending.id).destroy!
+      options[:streamer].call(tools)
+      true
+    end.returns(provider_success_response(tools.data))
+
+    @chat.expects(:add_error).never
+
+    @assistant.respond_to(@message, assistant_message: pending)
+
+    assert_not AssistantMessage.exists?(pending.id)
+    assert_equal 0, ToolCall.where(message_id: pending.id).count
+  end
+
+  # Past the running limit the watchdog can give up while a tool runs. That
+  # tool's change has landed, but the job must not attach tool calls to the
+  # cleared bubble, chain the next turn onto it, or add a second error.
+  test "records nothing more once the chat gives up while a tool runs" do
+    @assistant.expects(:get_model_provider).with("gpt-4.1").returns(@provider).once
+    pending = AssistantMessage.create!(chat: @chat, content: "", ai_model: @message.ai_model, status: :pending)
+    latest_response_id = @chat.reload.latest_assistant_response_id
+
+    Assistant::Function::GetAccounts.any_instance.stubs(:call).with do |*_args|
+      # The web process clears the bubble while the tool is running.
+      AssistantMessage.find(pending.id).destroy!
+      true
+    end.returns("accounts")
+
+    tools = provider_response_chunk(
+      id: "1",
+      model: "gpt-4.1",
+      messages: [],
+      function_requests: [
+        provider_function_request(id: "1", call_id: "1", function_name: "get_accounts", function_args: "{}")
+      ]
+    )
+    @provider.expects(:chat_response).once.returns(provider_success_response(tools.data))
+    @chat.expects(:add_error).never
+
+    @assistant.respond_to(@message, assistant_message: pending)
+
+    assert_equal 0, ToolCall.where(message_id: pending.id).count
+    assert_equal latest_response_id, @chat.reload.latest_assistant_response_id
+  end
+
   test "cleans up the pending message when the model returns no text or tools" do
     @assistant.expects(:get_model_provider).with("gpt-4.1").returns(@provider).once
 

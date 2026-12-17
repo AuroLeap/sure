@@ -48,6 +48,28 @@ class AssistantMessageTest < ActiveSupport::TestCase
     assert_equal "", message.content
   end
 
+  # The job's copy never sees the watchdog's write, so abandoned? must read the row.
+  test "abandoned? sees the watchdog give up on the job's copy" do
+    message = AssistantMessage.create!(chat: @chat, content: "", ai_model: "gpt-4.1", status: :pending)
+    job_copy = AssistantMessage.find(message.id)
+
+    assert_not job_copy.abandoned?
+
+    message.update_columns(status: "failed")
+    assert job_copy.abandoned?
+
+    message.destroy!
+    assert job_copy.abandoned?
+  end
+
+  test "abandoned? is false for a reply that has started or was never saved" do
+    streaming = AssistantMessage.create!(chat: @chat, content: "", ai_model: "gpt-4.1", status: :pending)
+    streaming.append_text!("Hello")
+
+    assert_not streaming.abandoned?
+    assert_not AssistantMessage.new(chat: @chat, content: "", ai_model: "gpt-4.1").abandoned?
+  end
+
   # Only the first append claims the row, so a streaming response does not pay
   # for the conditional UPDATE on every chunk.
   test "append_text! claims the pending row once, then appends in place" do

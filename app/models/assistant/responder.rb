@@ -31,6 +31,8 @@ class Assistant::Responder
               "Assistant exceeded the tool-call limit of #{max_tool_call_iterations} for one response"
       end
 
+      # Listeners may raise to stop the turn before its tools run.
+      emit(:tool_calls_requested, response.function_requests)
       function_tool_calls = function_tool_caller.fulfill_requests(response.function_requests)
       function_results = function_tool_calls.map(&:to_result)
       in_flight_function_results.concat(function_results)

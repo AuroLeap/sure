@@ -65,7 +65,7 @@ class Settings::HostingsControllerTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "Anfragezeitlimit in Sekunden (optional)"
       assert_includes response.body, "OPENAI_REQUEST_TIMEOUT"
       assert_includes response.body, "Antwortzeitlimit in Sekunden (optional)"
-      assert_includes response.body, "(1 + ASSISTANT_MAX_TOOL_CALL_ITERATIONS) × Anfragezeitlimit"
+      assert_includes response.body, "bis zu 30 Minuten"
       assert_includes response.body, "AI_RESPONSE_TIMEOUT"
       refute_includes response.body, "Request Timeout in Seconds"
     end

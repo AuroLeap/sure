@@ -245,6 +245,33 @@ class ChatTest < ActiveSupport::TestCase
     end
   end
 
+  # A job wedged in a call with no timeout must not spin "Thinking…" forever:
+  # past the running limit the reply is reported even though a worker holds it.
+  test "handle_undelivered_response! reports a still-running reply past the running limit" do
+    BackgroundJobHealth.stubs(:snapshot).returns({})
+    BackgroundJobHealth.stubs(:summary).returns("")
+    AssistantResponseJob.stubs(:running_for?).returns(true)
+
+    chat = chats(:two)
+    pending = chat.messages.create!(type: "AssistantMessage", content: "", ai_model: "gpt-4.1", status: :pending, created_at: (Chat::RUNNING_RESPONSE_LIMIT + 1.minute).ago)
+
+    with_setting_timeout(nil) do
+      assert chat.handle_undelivered_response!(pending)
+    end
+
+    assert_not Message.exists?(pending.id)
+  end
+
+  test "running_response_limit never falls below a raised response timeout" do
+    with_setting_timeout(nil) do
+      assert_equal Chat::RUNNING_RESPONSE_LIMIT, Chat.running_response_limit
+    end
+
+    with_setting_timeout(3600) do
+      assert_equal 3600.seconds, Chat.running_response_limit
+    end
+  end
+
   test "handle_undelivered_response! respects a raised timeout" do
     chat = chats(:two)
     pending = chat.messages.create!(type: "AssistantMessage", content: "", ai_model: "gpt-4.1", status: :pending, created_at: 5.minutes.ago)

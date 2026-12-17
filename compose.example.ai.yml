@@ -96,19 +96,14 @@ x-rails-env: &rails_env
   OPENAI_URI_BASE: http://ollama:11434/v1
   # Local models are not streamed, so the chat shows nothing until the whole reply
   # is generated, and tool-call rounds display nothing at all. OPENAI_REQUEST_TIMEOUT
-  # bounds each call to the model on its own; AI_RESPONSE_TIMEOUT covers the whole
-  # turn, so it has to be sized as a sum rather than simply set higher:
+  # bounds each call to the model on its own. AI_RESPONSE_TIMEOUT is how long the
+  # chat waits before reporting a reply that no worker is running; while a worker
+  # is still on the turn the chat keeps waiting (up to 30 minutes, or this value
+  # if longer), so it need not cover the whole turn.
   #
-  #   (1 + ASSISTANT_MAX_TOOL_CALL_ITERATIONS) * OPENAI_REQUEST_TIMEOUT
-  #     + tool execution + queue wait
-  #
-  # Here that is (1 + 2) * 300 = 900s of model time, plus 300s of headroom for tool
-  # execution and queue wait, giving 1200.
-  #
-  # The cap is lowered to 2 rather than left at 5 so the bound is three model calls
-  # instead of six — at 300s each, leaving it at 5 would need a timeout beyond half
-  # an hour. The trade is that longer tool chains fail earlier, with an explicit
-  # tool-call limit error rather than a timeout.
+  # The cap is lowered to 2 rather than left at 5 so a turn is at most three model
+  # calls instead of six, at up to 300s each. The trade is that longer tool chains
+  # fail earlier, with an explicit tool-call limit error.
   OPENAI_REQUEST_TIMEOUT: ${OPENAI_REQUEST_TIMEOUT:-300}
   # Health-check probes (System Health → AI Status → "Run checks") bound each
   # probe call. Distinct from OPENAI_REQUEST_TIMEOUT, which bounds real LLM
@@ -117,7 +112,7 @@ x-rails-env: &rails_env
   AI_HEALTH_PROBE_TIMEOUT: ${AI_HEALTH_PROBE_TIMEOUT:-}
   AI_HEALTH_PROBE_CACHE_TTL: ${AI_HEALTH_PROBE_CACHE_TTL:-}
   ASSISTANT_MAX_TOOL_CALL_ITERATIONS: ${ASSISTANT_MAX_TOOL_CALL_ITERATIONS:-2}
-  AI_RESPONSE_TIMEOUT: ${AI_RESPONSE_TIMEOUT:-1200}
+  AI_RESPONSE_TIMEOUT: ${AI_RESPONSE_TIMEOUT:-90}
   # Vector store — pgvector keeps all data local (requires pgvector/pgvector Docker image for db)
   VECTOR_STORE_PROVIDER: pgvector
   EMBEDDING_URI_BASE: http://ollama:11434/v1
